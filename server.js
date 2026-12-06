@@ -1,4 +1,4 @@
-import express, { response } from "express";
+import express from "express";
 import cors from "cors";
 import mssql from "mssql";
 import "dotenv/config";
@@ -47,7 +47,33 @@ app.get("/RENDER", async (request, response) => {
     });
   }
 });
-app.post("/contat", (request, response) => {});
+app.post("/insert", async (request, response) => {
+  try {
+    let { Name, phoneNumber, email, age, gender } = request.body;
+    let pool = await ConnectionPromsie;
+
+    await pool
+      .request()
+      .input("Name", mssql.VarChar(100), Name)
+      .input("phoneNumber", mssql.VarChar(100), phoneNumber)
+      .input("email", mssql.VarChar(100), email)
+      .input("age", mssql.Int, Number(age))
+      .input("gender", mssql.VarChar(100), gender).query(`
+        INSERT INTO PATIENTS( Name, phoneNumber, email, age, gender)
+        values( @Name, @phoneNumber, @email, @age, @gender)
+      `);
+    response.status(201).json({
+      message: "Patients added succesfully",
+    });
+  } catch (error) {
+    console.log("Post api error", error.message);
+    response.status(500).json({
+      message: "Failed  to inset patients",
+      error: error.message,
+    });
+  }
+});
+
 app.put("/contact/:id", (request, response) => {});
 app.delete("/contact/:id", (request, response) => {});
 

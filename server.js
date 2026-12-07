@@ -37,7 +37,9 @@ app.get("/api/contat-form", (req, res) => {
 app.get("/RENDER", async (request, response) => {
   try {
     const pool = await ConnectionPromsie; // waiting for connectionPromise to be ready.
-    const result = await pool.request().query("select* from PATIENTS"); // send reuest with pool and in request a query.
+    const result = await pool
+      .request()
+      .query("select* from PATIENTS ORDER by patientid"); // send reuest with pool and in request a query.
 
     response.status(200).json(result.recordset);
   } catch (error) {
@@ -47,6 +49,7 @@ app.get("/RENDER", async (request, response) => {
     });
   }
 });
+
 app.post("/insert", async (request, response) => {
   try {
     let { Name, phoneNumber, email, age, gender } = request.body;
@@ -74,8 +77,55 @@ app.post("/insert", async (request, response) => {
   }
 });
 
-app.put("/contact/:id", (request, response) => {});
-app.delete("/contact/:id", (request, response) => {});
+app.put("/Update/:index", async (request, response) => {
+  try {
+    let index = Number(request.params.index);
+    let { Name, phoneNumber, email, age, gender } = request.body;
+    let pool = await ConnectionPromsie;
+
+    let findPatient = await pool.request()
+    .input("index", mssql.Int, index)
+    .query(`
+    SELECT patientid from PATIENTS 
+    ORDER by patientid 
+    OFFSET @index ROWS
+    FETCH NEXT 1 ROWS ONLY`);
+
+    if (findPatient.recordset.length === 0) {
+      return response.status(404).json({
+        message: "Patient not found",
+      });
+    }
+
+    let patientid = findPatient.recordset[0].patientid;
+
+    await pool
+      .request()
+      .input("patientid", mssql.Int, patientid)
+      .input("Name", mssql.VarChar(100), Name)
+      .input("phoneNumber", mssql.VarChar(10), phoneNumber)
+      .input("email", mssql.VarChar(100), email)
+      .input("age", mssql.Int, age)
+      .input("gender", mssql.VarChar(100), gender).query(`
+       UPDATE PATIENTS
+       SET Name = @Name,
+           phoneNumber = @phoneNumber,
+           email = @email,
+           age = @age,
+           gender = @gender 
+           WHERE patientid = @patientid 
+      `);
+    response.status(200).json({
+      message: "patients updated succesfully",
+    });
+  } catch (error) {
+    response.status(500).json({
+      message: "Failed to update patient",
+      error: error.message,
+    });
+  }
+});
+app.delete("/contact/:index", (request, response) => {});
 
 app.listen(PORT, () => {
   console.log(`Server is running on http://localhost:${PORT}`);

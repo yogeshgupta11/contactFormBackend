@@ -83,9 +83,8 @@ app.put("/Update/:index", async (request, response) => {
     let { Name, phoneNumber, email, age, gender } = request.body;
     let pool = await ConnectionPromsie;
 
-    let findPatient = await pool.request()
-    .input("index", mssql.Int, index)
-    .query(`
+    let findPatient = await pool.request().input("index", mssql.Int, index)
+      .query(`
     SELECT patientid from PATIENTS 
     ORDER by patientid 
     OFFSET @index ROWS
@@ -125,7 +124,49 @@ app.put("/Update/:index", async (request, response) => {
     });
   }
 });
-app.delete("/contact/:index", (request, response) => {});
+
+app.delete("/Delete/:index", async (request, response) => {
+  try {
+    let index = Number(request.params.index);
+
+    let pool = await ConnectionPromsie;
+
+    let findPatient = await pool.request()
+      .input("index", mssql.Int, index)
+      .query(`
+        SELECT patientid
+        FROM PATIENTS
+        ORDER BY patientid
+        OFFSET @index ROWS
+        FETCH NEXT 1 ROWS ONLY
+      `);
+
+    if (findPatient.recordset.length === 0) {
+      return response.status(404).json({
+        message: "Patient not found",
+      });
+    }
+
+    let patientid = findPatient.recordset[0].patientid;
+
+    await pool.request()
+      .input("patientid", mssql.Int, patientid)
+      .query(`
+        DELETE FROM PATIENTS
+        WHERE patientid = @patientid
+      `);
+
+    response.status(200).json({
+      message: "Patient deleted successfully",
+    });
+
+  } catch (error) {
+    response.status(500).json({
+      message: "Failed to delete patient",
+      error: error.message,
+    });
+  }
+});
 
 app.listen(PORT, () => {
   console.log(`Server is running on http://localhost:${PORT}`);

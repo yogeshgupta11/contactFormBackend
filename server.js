@@ -34,6 +34,8 @@ app.get("/api/contat-form", (req, res) => {
   res.send("backend server is running");
 });
 
+// RENDERAPI
+
 app.get("/RENDER", async (request, response) => {
   try {
     const pool = await ConnectionPromsie; // waiting for connectionPromise to be ready.
@@ -49,6 +51,34 @@ app.get("/RENDER", async (request, response) => {
     });
   }
 });
+
+// RENDER EDITAPI
+
+app.get("/PATIENT/:id", async (request, response) => {
+  try {
+    const pool = await ConnectionPromsie;
+    const id = Number(request.params.id);
+
+    const result = await pool
+      .request()
+      .input("patientid", mssql.Int, id)
+      .query("SELECT* from PATIENTS WHERE patientid = @patientid");
+    if (result.recordset.length === 0) {
+      return response.status(404).json({
+        message: "Patient not found",
+      });
+    }
+
+    response.status(200).json(result.recordset);
+  } catch (error) {
+    console.log(error.message);
+    response.status(500).json({
+      message: "Failed to render data by id",
+    });
+  }
+});
+
+// INSERTAPI
 
 app.post("/insert", async (request, response) => {
   try {
@@ -77,28 +107,15 @@ app.post("/insert", async (request, response) => {
   }
 });
 
-app.put("/Update/:index", async (request, response) => {
+// UPDATEAPI
+
+app.put("/Update/:id", async (request, response) => {
   try {
-    let index = Number(request.params.index);
+    let patientid = Number(request.params.id);
     let { Name, phoneNumber, email, age, gender } = request.body;
     let pool = await ConnectionPromsie;
 
-    let findPatient = await pool.request().input("index", mssql.Int, index)
-      .query(`
-    SELECT patientid from PATIENTS 
-    ORDER by patientid 
-    OFFSET @index ROWS
-    FETCH NEXT 1 ROWS ONLY`);
-
-    if (findPatient.recordset.length === 0) {
-      return response.status(404).json({
-        message: "Patient not found",
-      });
-    }
-
-    let patientid = findPatient.recordset[0].patientid;
-
-    await pool
+    let result = await pool
       .request()
       .input("patientid", mssql.Int, patientid)
       .input("Name", mssql.VarChar(100), Name)
@@ -114,6 +131,11 @@ app.put("/Update/:index", async (request, response) => {
            gender = @gender 
            WHERE patientid = @patientid 
       `);
+    if (result.rowsAffected[0] === 0) {
+      return response.status(404).json({
+        message: "Patient not found",
+      });
+    }
     response.status(200).json({
       message: "patients updated succesfully",
     });
@@ -125,41 +147,27 @@ app.put("/Update/:index", async (request, response) => {
   }
 });
 
-app.delete("/Delete/:index", async (request, response) => {
+// DELETEAPI
+
+app.delete("/Delete/:id", async (request, response) => {
   try {
-    let index = Number(request.params.index);
-
+    let patientID = Number(request.params.id);
     let pool = await ConnectionPromsie;
-
-    let findPatient = await pool.request()
-      .input("index", mssql.Int, index)
+    let result = await pool.request().input("patientID", mssql.Int, patientID)
       .query(`
-        SELECT patientid
-        FROM PATIENTS
-        ORDER BY patientid
-        OFFSET @index ROWS
-        FETCH NEXT 1 ROWS ONLY
+        DELETE FROM PATIENTS
+        WHERE patientID = @patientID
       `);
 
-    if (findPatient.recordset.length === 0) {
+    if (result.rowsAffected[0] === 0) {
       return response.status(404).json({
         message: "Patient not found",
       });
     }
 
-    let patientid = findPatient.recordset[0].patientid;
-
-    await pool.request()
-      .input("patientid", mssql.Int, patientid)
-      .query(`
-        DELETE FROM PATIENTS
-        WHERE patientid = @patientid
-      `);
-
     response.status(200).json({
       message: "Patient deleted successfully",
     });
-
   } catch (error) {
     response.status(500).json({
       message: "Failed to delete patient",

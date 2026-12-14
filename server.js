@@ -42,7 +42,7 @@ app.get("/RENDER", async (request, response) => {
     const result = await pool
       .request()
       .query("select* from PATIENTS ORDER by patientid"); // send reuest with pool and in request a query.
-
+    response.set("Cache-Control", "no-store");
     response.status(200).json(result.recordset);
   } catch (error) {
     console.log(error.message);
@@ -68,7 +68,7 @@ app.get("/PATIENT/:id", async (request, response) => {
         message: "Patient not found",
       });
     }
-
+    response.set("Cache-Control", "no-store");
     response.status(200).json(result.recordset);
   } catch (error) {
     console.log(error.message);

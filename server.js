@@ -78,6 +78,37 @@ app.get("/PATIENT/:id", async (request, response) => {
   }
 });
 
+// RENDER ADDRESS BY ID
+
+app.get("/PATIENT/:id/ADDRESS", async (request, response) => {
+  try {
+    const pool = await ConnectionPromsie;
+    const id = Number(request.params.id);
+
+    const result = await pool
+      .request()
+      .input("patientid", mssql.Int, id)
+      .query("SELECT* from ADDRESS WHERE patientid = @patientid");
+
+    response.set("Cache-Control", "no-store");
+    if (result.recordset.length === 0) {
+      return response.status(200).json({
+        message: "No addresses saved for this patient",
+        data: [],
+      });
+    }
+    response.status(200).json({
+      message: "Addresses fetched successfully",
+      data: result.recordset,
+    });
+  } catch (error) {
+    console.log(error.message);
+    response.status(500).json({
+      message: "Failed to render data by id",
+    });
+  }
+});
+
 // INSERTAPI
 
 app.post("/insert", async (request, response) => {
@@ -107,6 +138,35 @@ app.post("/insert", async (request, response) => {
   }
 });
 
+// insert api for  address
+app.post("/insertAddress", async (request, response) => {
+  try {
+    let { address, city, state, patientid } = request.body;
+
+    let pool = await ConnectionPromsie;
+
+    await pool
+      .request()
+      .input("Address", mssql.VarChar(200), address)
+      .input("City", mssql.VarChar(100), city)
+      .input("State", mssql.VarChar(100), state)
+      .input("patientid", mssql.Int, Number(patientid)).query(`
+        INSERT INTO ADDRESS (Address, City, State, patientid)
+        VALUES (@Address, @City, @State, @patientid)
+      `);
+
+    response.status(201).json({
+      message: "Address added successfully",
+    });
+  } catch (error) {
+    console.log("Post API error:", error);
+
+    response.status(500).json({
+      message: "Failed to insert address",
+      error: error.message,
+    });
+  }
+});
 // UPDATEAPI
 
 app.put("/Update/:id", async (request, response) => {
@@ -147,6 +207,75 @@ app.put("/Update/:id", async (request, response) => {
   }
 });
 
+// getapi FOR edit  ADDRESS
+
+app.get("/ADDRESS/:id", async (request, response) => {
+  try {
+    let AddressID = Number(request.params.id);
+    let pool = await ConnectionPromsie;
+
+    let result = await pool.request().input("AddressID", mssql.Int, AddressID)
+      .query(`
+        SELECT AddressID, Address, City, State
+        FROM ADDRESS
+        WHERE AddressID = @AddressID
+      `);
+
+    response.set("Cache-Control", "no-store");
+    if (result.recordset.length === 0) {
+      return response.status(404).json({
+        message: "Address not found",
+      });
+    }
+
+    response.status(200).json(result.recordset[0]);
+  } catch (error) {
+    console.log(error.message);
+    response.status(500).json({
+      message: "Failed to fetch address",
+    });
+  }
+});
+
+// put api for address
+app.put("/UpdateAddress/:id", async (request, response) => {
+  try {
+    let AddressID = Number(request.params.id);
+    let { address, city, state } = request.body;
+
+    let pool = await ConnectionPromsie;
+
+    let result = await pool
+      .request()
+      .input("AddressID", mssql.Int, AddressID)
+      .input("Address", mssql.VarChar(200), address)
+      .input("City", mssql.VarChar(100), city)
+      .input("State", mssql.VarChar(100), state).query(`
+        UPDATE ADDRESS
+        SET Address = @Address,
+            City = @City,
+            State = @State
+        WHERE AddressID = @AddressID
+      `);
+
+    if (result.rowsAffected[0] === 0) {
+      return response.status(404).json({
+        message: "Address not found",
+      });
+    }
+
+    response.status(200).json({
+      message: "Address updated successfully",
+    });
+  } catch (error) {
+    console.log("Update Address API error:", error);
+
+    response.status(500).json({
+      message: "Failed to update address",
+      error: error.message,
+    });
+  }
+});
 // DELETEAPI
 
 app.delete("/Delete/:id", async (request, response) => {
@@ -171,6 +300,35 @@ app.delete("/Delete/:id", async (request, response) => {
   } catch (error) {
     response.status(500).json({
       message: "Failed to delete patient",
+      error: error.message,
+    });
+  }
+});
+
+// DELETEAPI for address
+
+app.delete("/DeleteAddress/:id", async (request, response) => {
+  try {
+    let AddressID = Number(request.params.id);
+    let pool = await ConnectionPromsie;
+    let result = await pool.request().input("AddressID", mssql.Int, AddressID)
+      .query(`
+        DELETE FROM ADDRESS
+        WHERE AddressID = @AddressID
+      `);
+
+    if (result.rowsAffected[0] === 0) {
+      return response.status(404).json({
+        message: "Address not found",
+      });
+    }
+
+    response.status(200).json({
+      message: "Address deleted successfully",
+    });
+  } catch (error) {
+    response.status(500).json({
+      message: "Failed to delete Address",
       error: error.message,
     });
   }

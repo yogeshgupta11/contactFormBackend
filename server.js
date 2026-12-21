@@ -39,9 +39,7 @@ app.get("/api/contat-form", (req, res) => {
 app.get("/RENDER", async (request, response) => {
   try {
     const pool = await ConnectionPromsie; // waiting for connectionPromise to be ready.
-    const result = await pool
-      .request()
-      .query("select* from PATIENTS ORDER by patientid"); // send reuest with pool and in request a query.
+    const result = await pool.request().execute("GetAlldata"); // send reuest with pool and in request a query.
     response.set("Cache-Control", "no-store");
     response.status(200).json(result.recordset);
   } catch (error) {
@@ -62,7 +60,7 @@ app.get("/PATIENT/:id", async (request, response) => {
     const result = await pool
       .request()
       .input("patientid", mssql.Int, id)
-      .query("SELECT* from PATIENTS WHERE patientid = @patientid");
+      .execute("GetPatientByID");
     if (result.recordset.length === 0) {
       return response.status(404).json({
         message: "Patient not found",
@@ -88,7 +86,7 @@ app.get("/PATIENT/:id/ADDRESS", async (request, response) => {
     const result = await pool
       .request()
       .input("patientid", mssql.Int, id)
-      .query("SELECT* from ADDRESS WHERE patientid = @patientid");
+      .execute("GetAddressByID");
 
     response.set("Cache-Control", "no-store");
     if (result.recordset.length === 0) {
@@ -122,10 +120,8 @@ app.post("/insert", async (request, response) => {
       .input("phoneNumber", mssql.VarChar(100), phoneNumber)
       .input("email", mssql.VarChar(100), email)
       .input("age", mssql.Int, Number(age))
-      .input("gender", mssql.VarChar(100), gender).query(`
-        INSERT INTO PATIENTS( Name, phoneNumber, email, age, gender)
-        values( @Name, @phoneNumber, @email, @age, @gender)
-      `);
+      .input("gender", mssql.VarChar(100), gender)
+      .execute("insertRecord");
     response.status(201).json({
       message: "Patients added succesfully",
     });
@@ -150,10 +146,8 @@ app.post("/insertAddress", async (request, response) => {
       .input("Address", mssql.VarChar(200), address)
       .input("City", mssql.VarChar(100), city)
       .input("State", mssql.VarChar(100), state)
-      .input("patientid", mssql.Int, Number(patientid)).query(`
-        INSERT INTO ADDRESS (Address, City, State, patientid)
-        VALUES (@Address, @City, @State, @patientid)
-      `);
+      .input("patientid", mssql.Int, Number(patientid))
+      .execute("insertAddress");
 
     response.status(201).json({
       message: "Address added successfully",
@@ -182,15 +176,8 @@ app.put("/Update/:id", async (request, response) => {
       .input("phoneNumber", mssql.VarChar(10), phoneNumber)
       .input("email", mssql.VarChar(100), email)
       .input("age", mssql.Int, age)
-      .input("gender", mssql.VarChar(100), gender).query(`
-       UPDATE PATIENTS
-       SET Name = @Name,
-           phoneNumber = @phoneNumber,
-           email = @email,
-           age = @age,
-           gender = @gender 
-           WHERE patientid = @patientid 
-      `);
+      .input("gender", mssql.VarChar(100), gender)
+      .execute("updateRecord");
     if (result.rowsAffected[0] === 0) {
       return response.status(404).json({
         message: "Patient not found",
@@ -214,12 +201,10 @@ app.get("/ADDRESS/:id", async (request, response) => {
     let AddressID = Number(request.params.id);
     let pool = await ConnectionPromsie;
 
-    let result = await pool.request().input("AddressID", mssql.Int, AddressID)
-      .query(`
-        SELECT AddressID, Address, City, State
-        FROM ADDRESS
-        WHERE AddressID = @AddressID
-      `);
+    let result = await pool
+      .request()
+      .input("AddressID", mssql.Int, AddressID)
+      .execute("getEditAddressByID");
 
     response.set("Cache-Control", "no-store");
     if (result.recordset.length === 0) {
@@ -250,13 +235,8 @@ app.put("/UpdateAddress/:id", async (request, response) => {
       .input("AddressID", mssql.Int, AddressID)
       .input("Address", mssql.VarChar(200), address)
       .input("City", mssql.VarChar(100), city)
-      .input("State", mssql.VarChar(100), state).query(`
-        UPDATE ADDRESS
-        SET Address = @Address,
-            City = @City,
-            State = @State
-        WHERE AddressID = @AddressID
-      `);
+      .input("State", mssql.VarChar(100), state)
+      .execute("updateAddress");
 
     if (result.rowsAffected[0] === 0) {
       return response.status(404).json({
@@ -283,10 +263,7 @@ app.delete("/Delete/:id", async (request, response) => {
     let patientID = Number(request.params.id);
     let pool = await ConnectionPromsie;
     let result = await pool.request().input("patientID", mssql.Int, patientID)
-      .query(`
-        DELETE FROM PATIENTS
-        WHERE patientID = @patientID
-      `);
+      .execute("deleteRecord");
 
     if (result.rowsAffected[0] === 0) {
       return response.status(404).json({
@@ -312,10 +289,7 @@ app.delete("/DeleteAddress/:id", async (request, response) => {
     let AddressID = Number(request.params.id);
     let pool = await ConnectionPromsie;
     let result = await pool.request().input("AddressID", mssql.Int, AddressID)
-      .query(`
-        DELETE FROM ADDRESS
-        WHERE AddressID = @AddressID
-      `);
+      .execute("deleteAddress");
 
     if (result.rowsAffected[0] === 0) {
       return response.status(404).json({

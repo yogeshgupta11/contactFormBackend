@@ -34,6 +34,27 @@ app.get("/api/contat-form", (req, res) => {
   res.send("backend server is running");
 });
 
+// SearchApi
+
+app.get("/search", async (request, response) => {
+  try {
+    const search = request.query.search || "";
+    const pool = await ConnectionPromsie;
+    const result = await pool
+      .request()
+      .input("search", mssql.VarChar(100), search)
+      .execute("SearchPatient");
+    response.set("Cache-Control", "no-store");
+    response.status(200).json(result.recordset);
+  } catch (error) {
+    console.log("Search api error", error.message);
+    response.status(500).json({
+      message: "Failed to fetch searchPatients",
+      error: error.message,
+    });
+  }
+});
+
 // RENDERAPI
 
 app.get("/RENDER", async (request, response) => {
@@ -262,10 +283,12 @@ app.delete("/Delete/:id", async (request, response) => {
   try {
     let patientID = Number(request.params.id);
     let pool = await ConnectionPromsie;
-    let result = await pool.request().input("patientID", mssql.Int, patientID)
+    let result = await pool
+      .request()
+      .input("patientID", mssql.Int, patientID)
       .execute("deleteRecord");
 
-    if (result.rowsAffected[0] === 0) {
+    if (result.rowsAffected[1] === 0) {
       return response.status(404).json({
         message: "Patient not found",
       });
@@ -288,7 +311,9 @@ app.delete("/DeleteAddress/:id", async (request, response) => {
   try {
     let AddressID = Number(request.params.id);
     let pool = await ConnectionPromsie;
-    let result = await pool.request().input("AddressID", mssql.Int, AddressID)
+    let result = await pool
+      .request()
+      .input("AddressID", mssql.Int, AddressID)
       .execute("deleteAddress");
 
     if (result.rowsAffected[0] === 0) {

@@ -56,21 +56,60 @@ app.get("/search", async (request, response) => {
 });
 
 // RENDERAPI
-
 app.get("/RENDER", async (request, response) => {
   try {
-    const pool = await ConnectionPromsie; // waiting for connectionPromise to be ready.
-    const result = await pool.request().execute("GetAlldata"); // send reuest with pool and in request a query.
+    let {
+      sortColumn = "patientid",
+      sortOrder = "ASC",
+      pageNumber = 1,
+      pageSize = 10,
+    } = request.query;
+
+    let allowedColumns = [
+      "patientid",
+      "Name",
+      "phoneNumber",
+      "email",
+      "age",
+      "gender",
+    ];
+
+    if (!allowedColumns.includes(sortColumn)) {
+      return response.status(400).json({
+        message: "Invalid sorting column",
+      });
+    }
+
+    if (!["ASC", "DESC"].includes(sortOrder)) {
+      return response.status(400).json({
+        message: "Invalid sorting order",
+      });
+    }
+
+    const pool = await ConnectionPromsie;
+
+    const result = await pool
+      .request()
+      .input("SortColumn", mssql.VarChar, sortColumn)
+      .input("SortOrder", mssql.VarChar, sortOrder)
+      .input("PageNumber", mssql.Int, Number(pageNumber))
+      .input("PageSize", mssql.Int, Number(pageSize))
+      .execute("GetAlldata");
+
     response.set("Cache-Control", "no-store");
-    response.status(200).json(result.recordset);
+
+    response.status(200).json({
+      data: result.recordset,
+      totalRecords: result.recordset[0]?.TotalRecords || 0,
+    });
   } catch (error) {
     console.log(error.message);
+
     response.status(500).json({
-      message: "Faialed to fetch Contacts",
+      message: "Failed to fetch Contacts",
     });
   }
 });
-
 // RENDER EDITAPI
 
 app.get("/PATIENT/:id", async (request, response) => {
